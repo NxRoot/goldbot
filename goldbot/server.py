@@ -21,7 +21,7 @@ class Server:
         runner = web.AppRunner(self.app, access_log=None)
         await runner.setup()
         # Bound to localhost only: this page can pause, flatten and start the bot.
-        await web.TCPSite(runner, "127.0.0.1", self.hub.cfg.port).start()
+        await web.TCPSite(runner, self.hub.cfg.host, self.hub.cfg.port).start()
 
     async def index(self, _):
         return web.FileResponse(WEB / "index.html", headers={"Cache-Control": "no-store"})
@@ -101,7 +101,7 @@ class Server:
         hub, desk = self.hub, self.desk
         # Reject cross-site requests: only the dashboard itself may send commands.
         origin = request.headers.get("Origin", "")
-        if origin and origin not in (f"http://127.0.0.1:{hub.cfg.port}", f"http://localhost:{hub.cfg.port}"):
+        if origin and origin != f"http://{request.host}":
             return web.json_response({"ok": False, "error": "forbidden"}, status=403)
         try:
             c = (await request.json()).get("cmd")

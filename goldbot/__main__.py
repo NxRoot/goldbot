@@ -14,12 +14,18 @@ async def main():
     hub = Hub(Cfg)
     hub.say("feed", f"GOLDBOT starting in {Cfg.mode.upper()} mode on {Cfg.epic}")
     client = Capital(Cfg.key, Cfg.user, Cfg.password, demo=Cfg.mode == "demo")
-    try:
-        await client.start()
-    except CapitalError as e:
-        hint = " (no demo account exists for this login — create one in the Capital.com app)" \
-            if Cfg.mode == "demo" and "accountId" in str(e) else ""
-        raise SystemExit(f"Capital.com login failed: {e}{hint}")
+    while True:
+        try:
+            await (client.start() if client.http is None else client.login())
+            break
+        except CapitalError as e:
+            if e.status == 0:        # no network / DNS yet (e.g. just booted): keep trying
+                hub.say("feed", f"Cannot reach Capital.com ({e}); retrying in 10s", "warn")
+                await asyncio.sleep(10)
+                continue
+            hint = " (no demo account exists for this login — create one in the Capital.com app)" \
+                if Cfg.mode == "demo" and "accountId" in str(e) else ""
+            raise SystemExit(f"Capital.com login failed: {e}{hint}")
     ext = Ext()
     await ext.start()
 
@@ -37,7 +43,7 @@ async def main():
 
     from .server import Server
     await Server(hub, desk).start()
-    hub.say("feed", f"Dashboard → http://127.0.0.1:{Cfg.port}")
+    hub.say("feed", f"Dashboard → http://{'<this-machine-ip>' if Cfg.host == '0.0.0.0' else Cfg.host}:{Cfg.port}")
 
     await feed.setup()
     await broker.start()

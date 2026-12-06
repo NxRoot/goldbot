@@ -44,6 +44,7 @@ class Cfg:
     live_confirm = os.environ.get("LIVE_CONFIRM", "")
     epic = os.environ.get("EPIC", "GOLD")
     port = _i("PORT", 8787)
+    host = os.environ.get("HOST", "127.0.0.1")     # 0.0.0.0 exposes the dashboard to your network
 
     # --- money / risk (fractions of equity)
     paper_equity = _f("PAPER_EQUITY", 100)          # starting paper balance, account currency

@@ -58,16 +58,20 @@ class Capital:
             if wait > 0:
                 await asyncio.sleep(wait)  # POST /session is limited to 1/s
             self._last_login = time.time()
-            async with self.http.post(
-                    self.base + "/api/v1/session",
-                    headers={"X-CAP-API-KEY": self.key},
-                    json={"identifier": self.user, "password": self.password}) as r:
-                body = await r.text()
-                if r.status != 200:
-                    raise CapitalError(r.status, body)
-                self.cst = r.headers["CST"]
-                self.sec = r.headers["X-SECURITY-TOKEN"]
-                self.session_info = json.loads(body)
+            try:
+                async with self.http.post(
+                        self.base + "/api/v1/session",
+                        headers={"X-CAP-API-KEY": self.key},
+                        json={"identifier": self.user, "password": self.password}) as r:
+                    body = await r.text()
+                    if r.status != 200:
+                        raise CapitalError(r.status, body)
+                    self.cst = r.headers["CST"]
+                    self.sec = r.headers["X-SECURITY-TOKEN"]
+                    self.session_info = json.loads(body)
+            except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+                # DNS / network down: report it as a normal API error so callers retry
+                raise CapitalError(0, f"network: {type(e).__name__} {e}")
 
     async def _throttle(self):
         async with self._throttle_lock:  # API limit: 10 req/s, 1 order / 0.1 s
