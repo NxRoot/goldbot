@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goldbot Desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='3' width='10' height='10' fill='%23e3b550' transform='rotate(45 8 8)'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a0b0d; --panel:#111317; --panel2:#161920; --line:#22262e; --text:#e8e4da; --mute:#8a8f9a; --dim:#5b606b;
+  --gold:#e3b550; --up:#3fcf8e; --down:#f0616d; --warn:#f2a93b; --info:#62a8f5;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font:12px/1.35 var(--sans);overflow:hidden}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.info{color:var(--info)} .up{color:var(--up)} .down{color:var(--down)} .mute{color:var(--mute)} .gold{color:var(--gold)} .warn{color:var(--warn)}
+#app{display:grid;grid-template-rows:54px 1fr;height:100vh;gap:6px;padding:6px}
+
+/* header */
+header{display:flex;align-items:stretch;gap:6px;min-width:0}
+.hb{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;display:flex;flex-direction:column;justify-content:center;min-width:0;white-space:nowrap}
+.hb .k{font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+.hb .v{font:600 15px/1.2 var(--mono);font-variant-numeric:tabular-nums}
+.brand{flex-direction:row;align-items:center;gap:10px}
+.brand b{font:700 15px var(--sans);letter-spacing:.14em;color:var(--gold)}
+.brand i{width:10px;height:10px;background:var(--gold);transform:rotate(45deg);display:block;border-radius:1px}
+.pill{font:700 10px var(--sans);letter-spacing:.1em;padding:3px 8px;border-radius:99px;border:1px solid currentColor}
+.pill.paper{color:var(--info)} .pill.demo{color:var(--warn)} .pill.live{color:#fff;background:var(--down);border-color:var(--down)}
+.price .v{font-size:19px}
+.price small{font:11px var(--mono);color:var(--mute);margin-left:8px}
+#state{flex:1;min-width:120px}
+#state .v{font:600 13px var(--sans);overflow:hidden;text-overflow:ellipsis}
+.ctl{flex-direction:row;align-items:center;gap:6px}
+button{font:600 11px var(--sans);color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--mute)} button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+button.danger{color:var(--down);border-color:#5b2a31} button.on{color:var(--gold);border-color:#6b5524}
+button[disabled]{opacity:.4;cursor:default}
+
+/* main grid */
+main{display:grid;grid-template-columns:minmax(250px,19%) 1fr minmax(360px,29%);gap:6px;min-height:0}
+.col{display:grid;gap:6px;min-height:0;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.panel>h2{font:600 9.5px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding:7px 10px 5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex:none}
+.panel>h2 span{letter-spacing:0;text-transform:none;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.body{flex:1;min-height:0;overflow:auto;padding:0 10px 8px}
+.body::-webkit-scrollbar{width:6px;height:6px}.body::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+
+/* agents */
+#agents{grid-template-rows:repeat(6,1fr);}
+.agent{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 10px 5px 12px;display:flex;flex-direction:column;justify-content:start;min-height:0;position:relative;overflow:hidden; gap: 5px}
+.agent::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--dim)}
+.agent.ok::before{background:var(--up)} .agent.warn::before{background:var(--warn)} .agent.block::before{background:var(--down)}
+.agent.busy::before{background:var(--gold);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.agent.busy::before{animation:none}}
+.agent .t{display:flex;justify-content:space-between;font:600 9.5px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.agent .h{font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent .d{color:var(--mute);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* center */
+#center{grid-template-rows:1fr minmax(150px,24%)}
+#chartwrap{flex:1;min-height:0;position:relative}
+#chart{position:absolute;inset:0;width:100%;height:100%}
+.tfs{display:flex;gap:4px} .tfs button{padding:2px 8px;font-size:10px}
+#strip{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:6px;min-height:0}
+.steps{display:flex;gap:4px;margin:2px 0 6px}
+.stp{flex:1;border:1px solid var(--line);border-radius:5px;padding:3px 2px;font-size:9px;text-transform:uppercase;letter-spacing:.02em;color:var(--dim);text-align:center;white-space:nowrap;overflow:hidden}
+.stp.ok{color:var(--up);border-color:#1f5a41} .stp.no{color:var(--down);border-color:#5b2a31}
+.dec{display:flex;gap:8px;font-size:11px;padding:2px 0;border-top:1px solid var(--line);white-space:nowrap}
+.dec .o{overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:11.5px}
+.kv dt{color:var(--mute)} .kv dd{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.meter{height:6px;background:var(--panel2);border-radius:3px;position:relative;overflow:hidden;margin:3px 0 7px}
+.meter i{position:absolute;top:0;bottom:0;border-radius:3px}
+.meter .mid{left:50%;width:1px;background:var(--dim)}
+.mrow{display:flex;justify-content:space-between;font-size:11px}
+.empty{color:var(--dim);font-size:11.5px;padding:6px 0;line-height:1.5}
+
+/* right */
+#right{grid-template-rows:minmax(120px,26%) minmax(110px,32%) 1fr}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{font:600 9px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:right;padding:2px 4px;position:sticky;top:0;background:var(--panel)}
+td{text-align:right;padding:3px 4px;border-top:1px solid var(--line);font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td.desc{font-family:var(--sans);max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.tag{font:700 8.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:1px 5px;border-radius:3px;border:1px solid currentColor}
+.tag.approved{color:var(--up)} .tag.probation{color:var(--warn)} .tag.explore{color:var(--info)} .tag.off{color:var(--dim)}
+#eq{width:100%;height:40px;display:block;flex:none}
+.log{font:10.5px/1.5 var(--mono)}
+.log div{padding-left:60px;text-indent:-60px;overflow-wrap:anywhere}
+.log .a{color:var(--gold);margin-right:6px}
+.log .warn{color:var(--warn)} .log .bad{color:var(--down)} .log .good{color:var(--up)} .log .trade{color:var(--info)}
+#offline{position:fixed;inset:auto 0 0 0;background:var(--down);color:#fff;text-align:center;padding:4px;font-weight:600;display:none}
+
+@media (max-width:1100px){
+  html,body{overflow:auto} #app{height:auto;grid-template-rows:auto auto}
+  header{flex-wrap:wrap} main{grid-template-columns:1fr}
+  #agents{grid-template-rows:none;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))} .agent{min-height:62px}
+  #center{grid-template-rows:340px auto} #strip{grid-template-columns:1fr} #right{grid-template-rows:auto auto 260px}
+  .panel{min-height:120px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="hb brand"><i></i><b>GOLDBOT</b><span id="mode" class="pill paper">—</span></div>
+    <div class="hb price"><span class="k" id="mkt">GOLD</span><span class="v"><span id="bid">—</span><small id="ask"></small><small id="spr"></small></span></div>
+    <div class="hb"><span class="k">Equity</span><span class="v" id="equity">—</span></div>
+    <div class="hb"><span class="k">Day P&amp;L</span><span class="v" id="daypnl">—</span></div>
+    <div class="hb"><span class="k">Trades W–L</span><span class="v" id="daytr">—</span></div>
+    <div class="hb" id="state"><span class="k">Desk state</span><span class="v" id="statev">connecting…</span></div>
+    <div class="hb ctl">
+      <button id="bTest" hidden title="Paper only: send a synthetic signal through every agent">Test trade</button>
+      <button id="bEvolve" title="Re-run the strategy lab on the latest data">Re-evolve</button>
+      <button id="bPause">Pause</button>
+      <button id="bFlat">Flatten</button>
+      <button id="bKill" class="danger" title="Close the position and pause">Kill</button>
+    </div>
+  </header>
+  <main>
+    <div class="col" id="agents"></div>
+    <div class="col" id="center">
+      <section class="panel">
+        <h2>Price <span id="chartinfo"></span>
+          <div class="tfs"><button data-tf="1">M1</button><button data-tf="5" class="on">M5</button><button data-tf="15">M15</button></div></h2>
+        <div id="chartwrap"><canvas id="chart"></canvas></div>
+      </section>
+      <div id="strip">
+        <section class="panel"><h2>Decision pipeline <span id="decinfo"></span></h2><div class="body" id="dec"></div></section>
+        <section class="panel"><h2>Position</h2><div class="body" id="pos"></div></section>
+        <section class="panel"><h2>Sizing &amp; risk budget</h2><div class="body" id="ctx"></div></section>
+      </div>
+    </div>
+    <div class="col" id="right">
+      <section class="panel"><h2>Patterns <span id="labinfo"></span></h2><div class="body" id="strats"></div></section>
+      <section class="panel"><h2>Trades <span id="trinfo"></span></h2><canvas id="eq"></canvas><div class="body" id="trades"></div></section>
+      <section class="panel"><h2>Desk log</h2><div class="body log" id="log"></div></section>
+    </div>
+  </main>
+</div>
+<div id="offline">Dashboard disconnected from the bot — retrying…</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f2 = x => Number(x).toFixed(2);
+const sgn = (x, d = 2) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d);
+const cls = x => x > 0 ? "up" : x < 0 ? "down" : "mute";
+const hm = t => new Date(t * 1000).toISOString().slice(11, 16);
+const hms = t => new Date(t * 1000).toISOString().slice(11, 19);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let S = null, tf = 5, sock = null;
+
+function connect() {
+  sock = new WebSocket(`ws://${location.host}/ws`);
+  sock.onopen = () => { $("offline").style.display = "none"; sock.send(JSON.stringify({tf})); };
+  sock.onmessage = e => { S = JSON.parse(e.data); render(); };
+  sock.onclose = () => { $("offline").style.display = "block"; setTimeout(connect, 1500); };
+}
+async function cmd(c) {
+  try { await fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cmd: c})}); }
+  catch (e) { /* offline banner already shows */ }
+}
+$("bPause").onclick = () => cmd(S && S.paused ? "resume" : "pause");
+$("bFlat").onclick = () => cmd("flatten");
+$("bKill").onclick = () => cmd("kill");
+$("bEvolve").onclick = () => cmd("evolve");
+$("bTest").onclick = () => cmd("test_trade");
+document.querySelectorAll(".tfs button").forEach(b => b.onclick = () => {
+  tf = +b.dataset.tf;
+  document.querySelectorAll(".tfs button").forEach(x => x.classList.toggle("on", x === b));
+  if (sock && sock.readyState === 1) sock.send(JSON.stringify({tf}));
+});
+
+function render() {
+  const s = S, ccy = s.account.currency || "";
+  // header
+  const m = $("mode"); m.textContent = s.mode.toUpperCase(); m.className = "pill " + s.mode;
+  $("bTest").hidden = s.mode !== "paper";
+  $("mkt").textContent = `${s.epic} · ${s.quote.status.toLowerCase()}`;
+  $("bid").textContent = s.quote.bid ? f2(s.quote.bid) : "—";
+  $("ask").textContent = s.quote.ask ? "ask " + f2(s.quote.ask) : "";
+  $("spr").textContent = s.quote.bid ? "spr " + f2(s.quote.spread) : "";
+  $("spr").className = s.quote.spread > s.limits.max_spread ? "down" : "";
+  $("equity").textContent = `${f2(s.account.equity)} ${ccy}`;
+  const d = s.day;
+  $("daypnl").innerHTML = `<span class="${cls(d.pnl)}">${sgn(d.pnl)} <small>${sgn(d.pct * 100)}%</small></span>`;
+  $("daytr").innerHTML = `${d.n} <small class="mute">${d.wins}–${d.losses} · ${sgn(d.sum_r, 1)}R</small>`;
+  const live = s.strategies.filter(x => x.tradable);
+  const risk = s.agents.find(a => a.id === "risk");
+  let st, sc = "";
+  if (!s.ready) { st = "Loading history…"; sc = "gold"; }
+  else if (s.halt) { st = "HALTED · " + s.halt.reason; sc = "down"; }
+  else if (s.paused) { st = "PAUSED by operator"; sc = "warn"; }
+  else if (s.position) { st = "IN TRADE"; sc = "gold"; }
+  else if (s.lab.state === "running" && !live.length) { st = "Evolving strategies…"; sc = "gold"; }
+  else if (!live.length) { st = "STANDING DOWN · no tradable strategy"; sc = "warn"; }
+  else if (risk.status === "warn") { st = risk.headline; sc = "warn"; }
+  else { const unproven = live.filter(x => x.tier !== "approved").length;
+    st = `ARMED · ${live.length} strateg${live.length === 1 ? "y" : "ies"}` + (unproven ? ` (${unproven} unproven)` : ""); sc = unproven ? "info" : "up"; }
+  $("statev").textContent = st; $("statev").className = "v " + sc; $("statev").title = st;
+  $("bPause").textContent = s.paused ? "Resume" : "Pause"; $("bPause").classList.toggle("on", s.paused);
+  $("bFlat").disabled = !s.position;
+  $("bEvolve").disabled = s.lab.state === "running" || !s.ready;
+
+  // agents
+  $("agents").innerHTML = s.agents.map(a => `<div class="agent ${esc(a.status)}">
+    <div class="t"><span>${esc(a.title)}</span><span class="num">${hms(a.ts)}</span></div>
+    <div class="h" title="${esc(a.headline)}">${esc(a.headline)}</div>
+    <div class="d" title="${esc(a.detail)}">${esc(a.detail) || "&nbsp;"}</div></div>`).join("");
+
+  renderDecisions(s); renderPosition(s, ccy); renderContext(s, ccy); renderStrategies(s); renderTrades(s, ccy);
+  // log (newest first)
+  $("log").innerHTML = s.log.slice().reverse().map(l =>
+    `<div class="${esc(l.l)}" title="${esc(l.m)}"><span class="mute">${hms(l.t)}</span> <span class="a">${esc(l.a)}</span>${esc(l.m)}</div>`).join("");
+  drawChart(s); drawEquity(s);
+}
+
+const ORDER = ["risk", "sizer", "executor"], LABEL = {risk: "Risk", sizer: "Size", executor: "Execute"};
+function renderDecisions(s) {
+  const ds = s.decisions.slice().reverse();
+  $("decinfo").textContent = ds.length ? `${ds.length} recent` : "";
+  if (!ds.length) {
+    $("dec").innerHTML = `<div class="steps">${["Pattern", ...ORDER.map(o => LABEL[o])].map(x => `<div class="stp">${x}</div>`).join("")}</div>
+      <div class="empty">No signals yet. A candle pattern goes straight to Risk → Size → Execute.</div>`;
+    return;
+  }
+  const last = ds[0], by = Object.fromEntries(last.steps.map(x => [x.a, x]));
+  const chips = `<div class="stp ok" title="${esc(last.strategy)}">Pattern ✓</div>` + ORDER.map(o => {
+    const x = by[o]; return `<div class="stp ${x ? (x.ok ? "ok" : "no") : ""}" title="${esc(x ? x.m : "not reached")}">${LABEL[o]}${x ? (x.ok ? " ✓" : " ✕") : ""}</div>`; }).join("");
+  $("dec").innerHTML = `<div class="steps">${chips}</div>` + ds.slice(0, 6).map(x =>
+    `<div class="dec"><span class="num mute">${hm(x.t)}</span><span class="${x.dir > 0 ? "up" : "down"}">${x.dir > 0 ? "LONG" : "SHORT"}</span>
+     <span>${esc(x.strategy)}</span><span class="o" title="${esc(x.outcome)}">${esc(x.outcome || "…")}</span></div>`).join("");
+}
+
+function renderPosition(s, ccy) {
+  const p = s.position;
+  if (!p) { $("pos").innerHTML = `<div class="empty">Flat. Each trade carries a broker-side stop and target, plus a time exit.<br>
+    Min size ${s.spec.min_size} · margin ${(s.spec.margin * 100).toFixed(0)}% · risk ${(s.limits.risk * 100).toFixed(1)}%/trade</div>`; return; }
+  const px = p.dir > 0 ? s.quote.bid : s.quote.ask;
+  const prog = Math.max(0, Math.min(1, (px - p.sl) / (p.tp - p.sl)));
+  const ent = (p.entry - p.sl) / (p.tp - p.sl);
+  const left = Math.max(0, p.deadline - s.now);
+  $("pos").innerHTML = `<dl class="kv">
+    <dt>${esc(p.strategy)}</dt><dd class="${p.dir > 0 ? "up" : "down"}">${p.dir > 0 ? "LONG" : "SHORT"} ${p.size}</dd>
+    <dt>Entry → now</dt><dd>${f2(p.entry)} → ${f2(px)}</dd>
+    <dt>P&amp;L</dt><dd class="${cls(p.upl)}">${sgn(p.upl)} ${esc(ccy)} · ${sgn(p.risk ? p.upl / p.risk : 0)}R</dd>
+    <dt>Time exit</dt><dd>${Math.floor(left / 60)}m ${Math.floor(left % 60)}s</dd></dl>
+    <div class="mrow num" style="margin-top:6px"><span class="down">SL ${f2(p.sl)}</span><span class="up">TP ${f2(p.tp)}</span></div>
+    <div class="meter"><i style="left:${ent * 100}%;width:1px;background:var(--mute)"></i>
+      <i style="left:${Math.min(prog, ent) * 100}%;width:${Math.abs(prog - ent) * 100}%;background:var(${prog >= ent ? "--up" : "--down"})"></i></div>`;
+}
+
+function bar(label, v) {
+  const w = Math.min(50, Math.abs(v) * 50), left = v >= 0 ? 50 : 50 - w;
+  return `<div class="mrow"><span class="mute">${label}</span><span class="num ${cls(v)}">${sgn(v)}</span></div>
+    <div class="meter"><i class="mid"></i><i style="left:${left}%;width:${w}%;background:var(${v >= 0 ? "--up" : "--down"})"></i></div>`;
+}
+function renderContext(s, ccy) {
+  const d = s.day, lim = s.limits.max_loss * d.start, used = lim > 0 ? Math.max(0, Math.min(1, -d.pnl / lim)) : 0;
+  const z = s.sizing, k = z.streak, risk = s.limits.risk * k, live = s.strategies.filter(x => x.tradable);
+  const exp = live.length ? live.reduce((a, x) => a + x.oos.exp, 0) / live.length : 0;
+  const span = z.win_cap - z.loss_floor, pos = span > 0 ? (k - z.loss_floor) / span : .5, one = span > 0 ? (1 - z.loss_floor) / span : .5;
+  const nx = s.news.block ? `<span class="down">${esc(s.news.block)}</span>` : s.news.next ? `${esc(s.news.next.title)} · ${hm(s.news.next.t)} UTC` : "none this week";
+  $("ctx").innerHTML =
+    `<div class="mrow"><span class="mute">Next trade risks</span><span class="num">${(risk * 100).toFixed(2)}% · ${f2(risk * s.account.equity)} ${esc(ccy)}</span></div>
+     <div class="mrow"><span class="mute">Streak multiplier</span><span class="num ${k > 1 ? "up" : k < 1 ? "down" : ""}">×${f2(k)}</span></div>
+     <div class="meter"><i style="left:${one * 100}%;width:1px;background:var(--mute)"></i><i style="left:${Math.min(pos, one) * 100}%;width:${Math.abs(pos - one) * 100}%;background:var(${k >= 1 ? "--up" : "--down"})"></i></div>
+     <div class="mrow"><span class="mute">Loss budget</span><span class="num">${(used * 100).toFixed(0)}% of ${f2(lim)} ${esc(ccy)}</span></div>
+     <div class="meter"><i style="left:0;width:${used * 100}%;background:var(${used > .7 ? "--down" : "--warn"})"></i></div>
+     <div class="mrow"><span class="mute" title="Average result per trade of the armed patterns on unseen history, after the spread">Tested edge</span><span class="num ${cls(exp)}">${live.length ? sgn(exp) + "R / trade" : "—"}</span></div>
+     <div class="mrow"><span class="mute">News</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:65%" title="${esc(s.news.next ? s.news.next.title : "")}">${nx}</span></div>`;
+}
+
+function renderStrategies(s) {
+  const L = s.lab; let info = "";
+  if (L.state === "running") info = "lab running…";
+  else if (L.state === "done") {
+    const nx = Math.max(0, (L.next || 0) - s.now);
+    info = `${L.evaluated.toLocaleString()} tested · next run ${Math.floor(nx / 3600)}h ${Math.floor(nx % 3600 / 60)}m`;
+  } else info = esc(L.state);
+  $("labinfo").textContent = info;
+  if (s.strategies.length) {
+    $("strats").innerHTML = `<table><tr><th>Strategy</th><th>Tier</th><th title="Trades on unseen data">n</th><th title="Average R per trade on unseen data, after costs">exp R</th><th>PF</th><th>Win</th><th title="t-statistic on unseen data">t</th><th>Live R</th></tr>` +
+      s.strategies.map(x => { const o = x.oos, tier = x.disabled || !x.tradable ? "off" : x.tier;
+        return `<tr title="${esc(x.desc)}"><td class="desc">${esc(x.id)}</td><td><span class="tag ${tier}">${tier}</span></td><td>${o.n}</td>
+        <td class="${cls(o.exp)}">${sgn(o.exp)}</td><td>${f2(o.pf)}</td><td>${(o.wr * 100).toFixed(0)}%</td><td>${f2(o.t)}</td>
+        <td class="${cls(x.live.sum_r)}">${x.live.n ? sgn(x.live.sum_r, 1) : "—"}</td></tr>`; }).join("") + `</table>` +
+      (s.strategies.some(x => x.tradable && x.tier !== "approved") ? `<div class="empty">Probation / explore strategies were profitable in testing but are not statistically proven — expect roughly break-even minus spread. Traded at half size.</div>` : "");
+  } else if (L.state === "done") {
+    const top = (L.board || []).slice(0, 6);
+    $("strats").innerHTML = `<div class="empty">No strategy survived unseen data after the real spread, so the bot is not trading.
+      ${L.finalists} finalists re-tested on data they had never seen (t ≥ ${L.min_oos_t} required):</div>
+      <table><tr><th>Candidate</th><th>Train R</th><th>Valid R</th><th>Test R</th><th>t</th><th>Verdict</th></tr>` +
+      top.map(b => `<tr title="${esc(b.desc)}"><td class="desc">${esc(b.family)} M${b.tf}</td><td class="${cls(b.train[1])}">${sgn(b.train[1])}</td>
+        <td class="${cls(b.val[1])}">${sgn(b.val[1])}</td><td class="${cls(b.test[1])}">${sgn(b.test[1])}</td><td>${f2(b.oos_t)}</td>
+        <td class="mute" style="font-family:var(--sans)">${esc(b.verdict)}</td></tr>`).join("") + `</table>`;
+  } else $("strats").innerHTML = `<div class="empty">The lab evolves thousands of strategies on real Capital.com history, then re-tests the winners on data they never saw.</div>`;
+}
+
+function renderTrades(s, ccy) {
+  const t = s.trades.slice().reverse(), tot = s.equity.length ? s.equity[s.equity.length - 1][1] : 0;
+  $("trinfo").innerHTML = s.equity.length ? `${s.equity.length} closed · <span class="${cls(tot)}">${sgn(tot)} ${esc(ccy)}</span>` : "";
+  $("trades").innerHTML = t.length ? `<table><tr><th>Time</th><th>Side</th><th>Size</th><th>Entry</th><th>Exit</th><th>P&amp;L</th><th>R</th><th>Exit by</th></tr>` +
+    t.map(x => `<tr title="${esc(x.strategy)}"><td>${hm(x.closed)}</td><td class="${x.dir > 0 ? "up" : "down"}">${x.dir > 0 ? "L" : "S"}</td><td>${x.size}</td><td>${f2(x.entry)}</td><td>${f2(x.exit)}</td>
+      <td class="${cls(x.pnl)}">${sgn(x.pnl)}</td><td class="${cls(x.r)}">${sgn(x.r)}</td><td class="mute" style="font-family:var(--sans)">${esc(x.reason)}</td></tr>`).join("") + `</table>`
+    : `<div class="empty">No closed trades yet.</div>`;
+}
+
+function fit(cv) {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, r.width, r.height);
+  return [c, r.width, r.height];
+}
+
+function drawChart(s) {
+  const [c, W, H] = fit($("chart"));
+  const padR = 58, padB = 18, padT = 6, cw = W - padR, ch = H - padB - padT;
+  const n = Math.max(20, Math.floor(cw / 7)), rows = s.candles.slice(-n);
+  if (!rows.length || ch < 40) return;
+  const p = s.position; let lo = Infinity, hi = -Infinity;
+  for (const r of rows) { if (r[3] < lo) lo = r[3]; if (r[2] > hi) hi = r[2]; }
+  if (p) { lo = Math.min(lo, p.sl, p.tp); hi = Math.max(hi, p.sl, p.tp); }
+  const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
+  const y = v => padT + (hi - v) / (hi - lo) * ch, step = cw / n, x = i => (i + 0.5) * step;
+  const up = css("--up"), down = css("--down"), line = css("--line"), mute = css("--mute"), gold = css("--gold");
+  c.font = "10px ui-monospace,Menlo,monospace"; c.textBaseline = "middle";
+  // grid + price axis
+  const raw = (hi - lo) / 6, mag = Math.pow(10, Math.floor(Math.log10(raw))), tick = [1, 2, 5, 10].map(k => k * mag).find(k => k >= raw);
+  c.strokeStyle = line; c.fillStyle = mute; c.lineWidth = 1;
+  for (let v = Math.ceil(lo / tick) * tick; v < hi; v += tick) { const yy = Math.round(y(v)) + .5; c.beginPath(); c.moveTo(0, yy); c.lineTo(cw, yy); c.stroke(); c.fillText(v.toFixed(tick < 1 ? 2 : tick < 10 ? 1 : 0), cw + 6, yy); }
+  // time axis
+  c.textBaseline = "alphabetic"; const every = Math.ceil(70 / step);
+  for (let i = rows.length - 1; i >= 0; i -= every) c.fillText(hm(rows[i][0]), x(i) - 13, H - 5);
+  // candles
+  const bw = Math.max(1, Math.floor(step * 0.66));
+  rows.forEach((r, i) => { const col = r[4] >= r[1] ? up : down, xx = Math.round(x(i)) + .5; c.strokeStyle = c.fillStyle = col;
+    c.beginPath(); c.moveTo(xx, y(r[2])); c.lineTo(xx, y(r[3])); c.stroke();
+    const a = y(Math.max(r[1], r[4])), b = y(Math.min(r[1], r[4])); c.fillRect(xx - bw / 2, a, bw, Math.max(1, b - a)); });
+  const hline = (v, col, label, dash) => { const yy = Math.round(y(v)) + .5; c.strokeStyle = col; c.setLineDash(dash || []); c.beginPath(); c.moveTo(0, yy); c.lineTo(cw, yy); c.stroke(); c.setLineDash([]);
+    c.fillStyle = col; c.fillRect(cw + 1, yy - 8, padR - 2, 16); c.fillStyle = "#0a0b0d"; c.textBaseline = "middle"; c.fillText(label, cw + 5, yy); };
+  // trade markers in view
+  const t0 = rows[0][0], idx = t => { let k = rows.length - 1; while (k > 0 && rows[k][0] > t) k--; return k; };
+  for (const t of s.trades) { if (t.closed < t0) continue;
+    if (t.opened >= t0) { c.fillStyle = t.dir > 0 ? up : down; const xx = x(idx(t.opened)), yy = y(t.entry); c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx - 5, yy + 8 * t.dir); c.lineTo(xx + 5, yy + 8 * t.dir); c.fill(); }
+    c.strokeStyle = t.pnl >= 0 ? up : down; c.lineWidth = 2; const xx = x(idx(t.closed)), yy = y(t.exit); c.beginPath(); c.moveTo(xx - 4, yy - 4); c.lineTo(xx + 4, yy + 4); c.moveTo(xx + 4, yy - 4); c.lineTo(xx - 4, yy + 4); c.stroke(); c.lineWidth = 1; }
+  if (p) { hline(p.sl, down, f2(p.sl), [4, 3]); hline(p.tp, up, f2(p.tp), [4, 3]); hline(p.entry, mute, f2(p.entry), [2, 2]); }
+  const last = rows[rows.length - 1][4]; hline(last, gold, f2(last), [1, 3]);
+  const first = rows[0][1], chg = (last / first - 1) * 100;
+  $("chartinfo").innerHTML = `M${s.tf} · ${rows.length} bars · <span class="${cls(chg)}">${sgn(chg)}%</span>`;
+}
+
+function drawEquity(s) {
+  const [c, W, H] = fit($("eq")); const e = [[0, 0], ...s.equity];
+  if (e.length < 2) return;
+  let lo = 0, hi = 0; for (const p of e) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+  const pad = (hi - lo) * .12 || 1, y = v => 3 + (hi + pad - v) / (hi - lo + 2 * pad) * (H - 6), x = i => 10 + i / (e.length - 1) * (W - 20);
+  c.strokeStyle = css("--line"); c.beginPath(); c.moveTo(10, y(0)); c.lineTo(W - 10, y(0)); c.stroke();
+  c.strokeStyle = e[e.length - 1][1] >= 0 ? css("--up") : css("--down"); c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
+  e.forEach((p, i) => i ? c.lineTo(x(i), y(p[1])) : c.moveTo(x(i), y(p[1]))); c.stroke();
+}
+window.addEventListener("resize", () => S && (drawChart(S), drawEquity(S)));
+connect();
+</script>
+</body>
+</html>
